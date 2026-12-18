@@ -1,4 +1,4 @@
-# Security Specification — TabOps Atlas Firestore Rules
+# Security Specification — TabTriage Live Firestore Rules
 
 ## 1. Data Invariants
 1. **Strict Ownership Isolation**: Every document in `userWorkspaces/{userId}` and `supportNotes/{noteId}` belongs strictly to the authenticated, email-verified user whose `request.auth.uid` matches `ownerId` (and `userId` for `userWorkspaces`). No cross-user reads, lists, updates, or deletes are permitted.
