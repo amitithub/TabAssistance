@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTargetId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStringList(listVal, maxLen, maxItemLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= maxItemLen));
+    }
+
+    // Validation Blueprint: UserWorkspace
+    function isValidUserWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'osPreference',
+          'themePreference',
+          'bookmarkedProcessIds',
+          'completedChecklistIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'osPreference',
+          'themePreference',
+          'bookmarkedProcessIds',
+          'completedChecklistIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.osPreference is string
+        && data.osPreference.size() <= 16
+        && data.osPreference in ['linux', 'windows']
+        && data.themePreference is string
+        && data.themePreference.size() <= 16
+        && data.themePreference in ['light', 'dark']
+        && isValidStringList(data.bookmarkedProcessIds, 30, 64)
+        && isValidStringList(data.completedChecklistIds, 200, 96)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SupportNote
+    function isValidSupportNote(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'body',
+          'targetType',
+          'targetId',
+          'environment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'body',
+          'targetType',
+          'targetId',
+          'environment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 4000
+        && data.targetType is string
+        && data.targetType.size() <= 24
+        && data.targetType in ['process', 'topology', 'platform', 'general']
+        && isValidTargetId(data.targetId)
+        && data.environment is string
+        && data.environment.size() <= 24
+        && data.environment in ['all', 'on-prem', 'aws', 'azure', 'gcp', 'vmware']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-scoped workspace preferences, bookmarks, and checklist state
+    match /userWorkspaces/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && userId == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserWorkspace(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update display/OS preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['osPreference', 'themePreference', 'updatedAt'])
+          ||
+          // Action: Update process bookmarks
+          incoming().diff(existing()).affectedKeys().hasOnly(['bookmarkedProcessIds', 'updatedAt'])
+          ||
+          // Action: Update troubleshooting checklist state
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedChecklistIds', 'updatedAt'])
+          ||
+          // Action: Full workspace sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['osPreference', 'themePreference', 'bookmarkedProcessIds', 'completedChecklistIds', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Owner-scoped incident and architecture troubleshooting notes
+    match /supportNotes/{noteId} {
+      allow get: if isSignedIn()
+        && isValidId(noteId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(noteId)
+        && isValidSupportNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(noteId)
+        && isValidSupportNote(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit note content or metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'targetType', 'targetId', 'environment', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(noteId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

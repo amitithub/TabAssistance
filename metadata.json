@@ -1,0 +1,8 @@
+{
+  "name": "TabTriage Live",
+  "description": "Fast live-call Tableau & Salesforce Analytics support workbench featuring 30-second Case Briefs, Configuration Change Impact Explorer, TSM Simulator, Topology Map, and synced Salesforce Known Issues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

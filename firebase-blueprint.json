@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Cross-device synced preferences, bookmarked Tableau processes, and troubleshooting checklist progress for an engineer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "osPreference": {
+          "type": "string",
+          "description": "Preferred operating system log path format.",
+          "enum": ["linux", "windows"]
+        },
+        "themePreference": {
+          "type": "string",
+          "description": "Preferred color theme.",
+          "enum": ["light", "dark"]
+        },
+        "bookmarkedProcessIds": {
+          "type": "array",
+          "description": "Bounded list (max 30) of bookmarked Tableau Server process IDs."
+        },
+        "completedChecklistIds": {
+          "type": "array",
+          "description": "Bounded list (max 200) of completed troubleshooting step IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest workspace update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "osPreference",
+        "themePreference",
+        "bookmarkedProcessIds",
+        "completedChecklistIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportNote": {
+      "title": "SupportNote",
+      "description": "Personal incident or architecture troubleshooting note created by a technical support engineer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the note author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise incident or runbook note title.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "description": "Detailed findings, log excerpts, or remediation commands.",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Scope of the note.",
+          "enum": ["process", "topology", "platform", "general"]
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Identifier of the linked Tableau process, topology mode, or platform.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "environment": {
+          "type": "string",
+          "description": "Deployment infrastructure context.",
+          "enum": ["all", "on-prem", "aws", "azure", "gcp", "vmware"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the note was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest edit."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "body",
+        "targetType",
+        "targetId",
+        "environment",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/userWorkspaces/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Owner-only synced workspace preferences, process bookmarks, and checklist progress."
+    },
+    "/supportNotes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/SupportNote"
+      },
+      "description": "Owner-only synced incident notes tied to Tableau Server processes or platforms."
+    }
+  }
+}
