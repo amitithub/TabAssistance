@@ -113,12 +113,17 @@ NODE_ENV=production npm start
 
 ---
 
-## CI/CD & GitHub Pages Deployment
+## CI/CD & Automated GitHub Pages Deployment
 
-The included workflow in `.github/workflows/deploy.yml` runs automatically on pushes and pull requests to `main`/`master` (or via manual `workflow_dispatch`):
+The workflow in `.github/workflows/deploy.yml` runs automatically on **every push (`push`)**, **same-repository pull request (`pull_request` — `opened`, `synchronize`, `reopened`)**, and manual **`workflow_dispatch`**:
 
-1. **Checks**: Runs `npm run lint` (`tsc --noEmit`) and `npm test` (`vitest run`).
-2. **Build**: Builds the static Vite bundle into `dist/` with `VITE_BASE_PATH=/<repo-name>/`.
-3. **Deploy**: Uploads and deploys `dist/` to GitHub Pages.
+1. **Typecheck & Tests**: Runs `npm run lint` (`tsc --noEmit`) and `npm test` (`vitest run`).
+2. **Production Build**: Builds the Vite bundle into `dist/` with dynamic `VITE_BASE_PATH` resolution and `.nojekyll`.
+3. **App Smoke Verification**: Boots the production server (`NODE_ENV=production node server.ts`) and verifies HTTP 200 responses on both `/` (`TabTriage Live`) and `/api/health`.
+4. **Automated Deploy**: Once all checks pass, uploads `./dist` and deploys directly to **GitHub Pages** via `actions/deploy-pages@v4`.
 
+> **One-Time GitHub Repository Settings for PR / Agent-Branch Deploys:**
+> - Under **Settings → Pages**, set **Source** to **GitHub Actions**.
+> - Under **Settings → Environments → `github-pages` → Deployment branches and tags**, select **No restriction** (or allow your agent/PR branch patterns) so automated deployments from non-`main` branches and pull requests are permitted by GitHub.
+>
 > **Note on Static Hosting vs. Full-Stack Mode:** GitHub Pages hosts the static frontend SPA (including all curated Case Briefs, Config Impact Explorer, Architecture Flows, TSM Simulator, and baseline Known Issues). The live `POST /api/known-issues/sync` endpoint requires running the Express server (`server.ts`) with `GEMINI_API_KEY` configured on the server (e.g., AI Studio / Cloud Run).

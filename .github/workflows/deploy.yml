@@ -1,10 +1,11 @@
-name: CI/CD — Test, Build & Deploy to GitHub Pages
+name: CI/CD — Test, Verify & Deploy to GitHub Pages
 
 on:
   push:
-    branches: ['main', 'master']
+    branches: ['**']
   pull_request:
-    branches: ['main', 'master']
+    types: [opened, synchronize, reopened]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -18,8 +19,11 @@ concurrency:
 
 jobs:
   verify-and-build:
-    name: Typecheck, Unit/Integration Tests & Build
+    name: Typecheck, Tests, App Smoke Check & Build
     runs-on: ubuntu-latest
+    outputs:
+      can_deploy: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      page_base_path: ${{ steps.pages.outputs.base_path }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,25 +48,44 @@ jobs:
         run: npm test
 
       - name: Configure GitHub Pages
-        if: github.event_name != 'pull_request'
+        id: pages
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Build production Vite bundle
         env:
-          VITE_BASE_PATH: /${{ github.event.repository.name }}/
-        run: npm run build
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path != '' && format('{0}/', steps.pages.outputs.base_path) || (endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name)) }}
+        run: |
+          npm run build
+          test -s dist/index.html
+          touch dist/.nojekyll
+
+      - name: Verify built app boots and serves healthy responses
+        run: |
+          NODE_ENV=production PORT=4173 node server.ts >/tmp/ci-smoke.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:4173/ | grep -q "TabTriage Live"
+          curl -fsS http://127.0.0.1:4173/api/health | grep -q '"status":"ok"'
+          echo "Production app smoke check passed."
 
       - name: Upload GitHub Pages artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request'
+    if: needs.verify-and-build.outputs.can_deploy == 'true'
     needs: verify-and-build
     runs-on: ubuntu-latest
     environment:
