@@ -33,9 +33,16 @@ jobs:
         with:
           node-version: 22
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Install dependencies
         run: |
-          if [ -f package-lock.json ]; then
+          if [ -f bun.lock ]; then
+            bun install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
             npm ci --legacy-peer-deps
           else
             npm install --no-audit --no-fund --legacy-peer-deps

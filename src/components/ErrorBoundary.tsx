@@ -20,7 +20,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('TabOps Atlas ErrorBoundary:', error, info);
+    console.error('TabTriage Live ErrorBoundary:', error, info);
   }
 
   render() {

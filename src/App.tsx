@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bookmark,
@@ -17,44 +17,20 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { CaseBriefsTabMode } from './components/CaseBriefsView';
+import { CaseBriefsView, type CaseBriefsTabMode } from './components/CaseBriefsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import type { KnownIssuesSyncMetadata } from './components/KnownIssuesView';
+import { KnownIssuesView, type KnownIssuesSyncMetadata } from './components/KnownIssuesView';
+import { NodeTopologiesView } from './components/NodeTopologiesView';
+import { PlatformsView } from './components/PlatformsView';
 import { ProcessFlowsView } from './components/ProcessFlowsView';
+import { RunbookView } from './components/RunbookView';
+import { TableauPlatformSectionView } from './components/TableauPlatformSectionView';
+import { TopologyView } from './components/TopologyView';
+import { TsmSimulatorView } from './components/TsmSimulatorView';
+import { WorkspaceView } from './components/WorkspaceView';
 import { useWorkspace, WorkspaceProvider } from './context/WorkspaceContext';
 import { getKnownIssueById, TABLEAU_KNOWN_ISSUES } from './data/knownIssues';
 import { NavView, TableauKnownIssue } from './types/tableau';
-
-const TopologyView = lazy(() =>
-  import('./components/TopologyView').then((m) => ({ default: m.TopologyView })),
-);
-const TsmSimulatorView = lazy(() =>
-  import('./components/TsmSimulatorView').then((m) => ({ default: m.TsmSimulatorView })),
-);
-const KnownIssuesView = lazy(() =>
-  import('./components/KnownIssuesView').then((m) => ({ default: m.KnownIssuesView })),
-);
-const RunbookView = lazy(() =>
-  import('./components/RunbookView').then((m) => ({ default: m.RunbookView })),
-);
-const NodeTopologiesView = lazy(() =>
-  import('./components/NodeTopologiesView').then((m) => ({ default: m.NodeTopologiesView })),
-);
-const PlatformsView = lazy(() =>
-  import('./components/PlatformsView').then((m) => ({ default: m.PlatformsView })),
-);
-const WorkspaceView = lazy(() =>
-  import('./components/WorkspaceView').then((m) => ({ default: m.WorkspaceView })),
-);
-const TableauPlatformSectionView = lazy(() =>
-  import('./components/TableauPlatformSectionView').then((m) => ({
-    default: m.TableauPlatformSectionView,
-  })),
-);
-
-const CaseBriefsView = lazy(() =>
-  import('./components/CaseBriefsView').then((m) => ({ default: m.CaseBriefsView })),
-);
 
 const NAV_ITEMS: { id: NavView; label: string; shortLabel: string; icon: typeof Layers }[] = [
   { id: 'flows', label: 'Architecture & Flows', shortLabel: 'Flows', icon: Layers },
@@ -340,88 +316,80 @@ function AppShell() {
         </header>
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10">
-          <Suspense
-            fallback={
-              <div className="p-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-600 dark:text-slate-300">
-                Loading workbench view...
-              </div>
-            }
-          >
-            {activeView === 'flows' && (
-              <ProcessFlowsView
-                selectedProcessId={selectedProcessId}
-                knownIssues={knownIssues}
-                onSelectProcess={setSelectedProcessId}
-                onOpenInTopology={handleOpenProcessInTopology}
-                onRunTsmCommand={handleRunTsmCommand}
-                onNavigate={handleNavigate}
-                onOpenKnownIssue={(issueId) => {
-                  setSelectedKnownIssueId(issueId);
-                  setActiveView('known-issues');
-                }}
-                onOpenCaseBriefs={({ mode, briefId, impactId }) => {
-                  setCaseBriefIntent({
-                    mode,
-                    briefId: briefId ?? null,
-                    impactId: impactId ?? null,
-                  });
-                  setActiveView('case-briefs');
-                  setMobileMenuOpen(false);
-                }}
-              />
-            )}
-            {activeView === 'case-briefs' && (
-              <CaseBriefsView
-                initialMode={caseBriefIntent.mode}
-                initialBriefId={caseBriefIntent.briefId}
-                initialImpactId={caseBriefIntent.impactId}
-                onOpenProcess={handleOpenProcessInTopology}
-                onRunTsmCommand={handleRunTsmCommand}
-                onOpenKnownIssue={(issueId) => {
-                  setSelectedKnownIssueId(issueId);
-                  setActiveView('known-issues');
-                }}
-              />
-            )}
-            {activeView === 'topology' && (
-              <TopologyView
-                selectedProcessId={selectedProcessId}
-                onSelectProcess={setSelectedProcessId}
-                onRunTsmCommand={handleRunTsmCommand}
-              />
-            )}
-            {activeView === 'tsm' && <TsmSimulatorView queuedCommand={queuedTsmCommand} />}
-            {activeView === 'known-issues' && (
-              <KnownIssuesView
-                issues={knownIssues}
-                syncMeta={knownIssuesSyncMeta}
-                onUpdateSyncedIssues={(nextIssues, nextMeta) => {
-                  setKnownIssues(nextIssues);
-                  setKnownIssuesSyncMeta(nextMeta);
-                }}
-                selectedIssueId={selectedKnownIssueId}
-                onSelectIssue={setSelectedKnownIssueId}
-                onOpenProcess={handleOpenProcessInTopology}
-                onRunTsmCommand={handleRunTsmCommand}
-              />
-            )}
-            {(activeView === 'tableau-cloud' ||
-              activeView === 'tableau-next' ||
-              activeView === 'tableau-crm') && (
-              <TableauPlatformSectionView
-                activeProduct={activeView}
-                onSelectProduct={(productId) => handleNavigate(productId)}
-              />
-            )}
-            {activeView === 'runbook' && (
-              <RunbookView onOpenProcess={handleOpenProcessInTopology} />
-            )}
-            {activeView === 'nodes' && <NodeTopologiesView />}
-            {activeView === 'platforms' && <PlatformsView />}
-            {activeView === 'workspace' && (
-              <WorkspaceView onOpenProcess={handleOpenProcessInTopology} />
-            )}
-          </Suspense>
+          {activeView === 'flows' && (
+            <ProcessFlowsView
+              selectedProcessId={selectedProcessId}
+              knownIssues={knownIssues}
+              onSelectProcess={setSelectedProcessId}
+              onOpenInTopology={handleOpenProcessInTopology}
+              onRunTsmCommand={handleRunTsmCommand}
+              onNavigate={handleNavigate}
+              onOpenKnownIssue={(issueId) => {
+                setSelectedKnownIssueId(issueId);
+                setActiveView('known-issues');
+              }}
+              onOpenCaseBriefs={({ mode, briefId, impactId }) => {
+                setCaseBriefIntent({
+                  mode,
+                  briefId: briefId ?? null,
+                  impactId: impactId ?? null,
+                });
+                setActiveView('case-briefs');
+                setMobileMenuOpen(false);
+              }}
+            />
+          )}
+          {activeView === 'case-briefs' && (
+            <CaseBriefsView
+              initialMode={caseBriefIntent.mode}
+              initialBriefId={caseBriefIntent.briefId}
+              initialImpactId={caseBriefIntent.impactId}
+              onOpenProcess={handleOpenProcessInTopology}
+              onRunTsmCommand={handleRunTsmCommand}
+              onOpenKnownIssue={(issueId) => {
+                setSelectedKnownIssueId(issueId);
+                setActiveView('known-issues');
+              }}
+            />
+          )}
+          {activeView === 'topology' && (
+            <TopologyView
+              selectedProcessId={selectedProcessId}
+              onSelectProcess={setSelectedProcessId}
+              onRunTsmCommand={handleRunTsmCommand}
+            />
+          )}
+          {activeView === 'tsm' && <TsmSimulatorView queuedCommand={queuedTsmCommand} />}
+          {activeView === 'known-issues' && (
+            <KnownIssuesView
+              issues={knownIssues}
+              syncMeta={knownIssuesSyncMeta}
+              onUpdateSyncedIssues={(nextIssues, nextMeta) => {
+                setKnownIssues(nextIssues);
+                setKnownIssuesSyncMeta(nextMeta);
+              }}
+              selectedIssueId={selectedKnownIssueId}
+              onSelectIssue={setSelectedKnownIssueId}
+              onOpenProcess={handleOpenProcessInTopology}
+              onRunTsmCommand={handleRunTsmCommand}
+            />
+          )}
+          {(activeView === 'tableau-cloud' ||
+            activeView === 'tableau-next' ||
+            activeView === 'tableau-crm') && (
+            <TableauPlatformSectionView
+              activeProduct={activeView}
+              onSelectProduct={(productId) => handleNavigate(productId)}
+            />
+          )}
+          {activeView === 'runbook' && (
+            <RunbookView onOpenProcess={handleOpenProcessInTopology} />
+          )}
+          {activeView === 'nodes' && <NodeTopologiesView />}
+          {activeView === 'platforms' && <PlatformsView />}
+          {activeView === 'workspace' && (
+            <WorkspaceView onOpenProcess={handleOpenProcessInTopology} />
+          )}
         </main>
 
         {/* Mobile Bottom Quick Switcher */}
